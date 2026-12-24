@@ -1,0 +1,8 @@
+{
+  "model": "Tizen API fixture for desktop diagnostics",
+  "userAgent": "Mozilla/5.0 (SMART-TV; LINUX; Tizen 9.0) AppleWebKit/537.36 (KHTML, like Gecko) 120.0.6099.5/9.0 TV Safari/537.36",
+  "width": 1920,
+  "height": 1080,
+  "deviceScaleFactor": 1,
+  "note": "The user agent selects application platform paths. It does not change the browser engine. No CPU, RAM, GPU, storage or decoder model is implied."
+}
