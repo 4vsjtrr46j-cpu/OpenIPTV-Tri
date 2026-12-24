@@ -34,7 +34,14 @@ export const clock = (seconds: number): string => {
 interface PlaybackBannerProps {
   channel: Channel;
   visible?: boolean;
-  programme?: { current?: string };
+  programme?: {
+    current?: string;
+    start?: number;
+    end?: number;
+    next?: string;
+    nextStart?: number;
+    status?: string;
+  };
   /** Identity of the target this banner names, matched against the deck it expands into. */
   targetKey?: string;
 }
@@ -179,7 +186,7 @@ export function PlaybackBanner({
   targetKey,
   visible = true,
 }: PlaybackBannerProps) {
-  const { t, direction } = useLocale();
+  const { t, direction, time } = useLocale();
   const { present, closing, onAnimationEnd } = usePlaybackPresence(visible);
   if (!present) return null;
   const inlineEndArrow = direction === "rtl" ? "←" : "→";
@@ -202,6 +209,24 @@ export function PlaybackBanner({
         quality={channel.quality}
         currentProgramme={programme?.current}
       />
+
+      {(programme?.next || (programme?.start && programme.end) || (programme?.status && !programme.current)) && (
+        <div className="tri-epg">
+          {programme.start && programme.end && programme.current ? (
+            <>
+              <b>{time(new Date(programme.start * 1000))} – {time(new Date(programme.end * 1000))}</b>
+              <progress max={Math.max(1, programme.end - programme.start)}
+                value={Math.max(0, Date.now() / 1000 - programme.start)} />
+            </>
+          ) : !programme.current && (
+            <span>{t(programme.status === "loading" ? "library.loading" :
+              programme.status === "failed" ? "guide.failed" : "guide.empty")}</span>
+          )}
+          {programme.next && <span>{t("banner.next", { title:
+            [programme.nextStart ? time(new Date(programme.nextStart * 1000)) : "", programme.next].filter(Boolean).join(" · "),
+          })}</span>}
+        </div>
+      )}
 
       {/* One guide for the one state this surface reports: channel up and down, the browser
           on OK, the deck on Right, and Return to put it away. The green key is no longer

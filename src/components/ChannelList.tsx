@@ -11,7 +11,9 @@ import { SearchField } from "./SearchField";
 import { useNavigableWindow } from "../hooks/useWindowed";
 import { useViewport } from "../hooks/useViewport";
 
+import type { ChannelGuide } from "../stores/library";
 interface Props {
+  guides?: Record<string, ChannelGuide>;
   channels: readonly Channel[];
   /** The category these channels came from, so this column can say where the viewer is. */
   category: string;
@@ -81,6 +83,7 @@ const Row = memo(function Row({
   channel,
   index,
   cursor,
+  schedule,
   pointerMode,
   playing,
   live,
@@ -96,6 +99,7 @@ const Row = memo(function Row({
   channel: Channel;
   index: number;
   cursor: boolean;
+  schedule?: ChannelGuide | null;
   pointerMode: boolean;
   playing: boolean;
   /**
@@ -115,7 +119,8 @@ const Row = memo(function Row({
   onFocus: (index: number) => void;
   onPick: (index: number) => void;
 }) {
-  const { t } = useLocale();
+  const { t, time } = useLocale();
+  const show = schedule?.current;
   const [hovered, setHovered] = useState(false);
   const displayName = channel.name || t("channel.unnamed");
   return (
@@ -142,12 +147,22 @@ const Row = memo(function Row({
           height={LOGO_BOX.height}
         />
       )}
+      <span className={schedule === undefined ? "tri-plain" : "tri-row-info"}>
       <Text
         value={displayName}
         className="row-label"
         marquee
         active={pointerMode ? hovered : cursor}
       />
+      {schedule !== undefined && <>
+        <span className="tri-row-title">{show?.title || (schedule?.state === "failed" || schedule?.fetchedAt ? "—" : "…")}</span>
+        {show?.startTimestamp && show.stopTimestamp && <>
+          <small>{time(new Date(show.startTimestamp * 1000))} – {time(new Date(show.stopTimestamp * 1000))}</small>
+          <progress max={Math.max(1, show.stopTimestamp - show.startTimestamp)}
+            value={Math.max(0, Date.now()/1000 - show.startTimestamp)} />
+        </>}
+      </>}
+      </span>
       {favourite && (
         <span className="ch-star">
           <Icon name="star" />
@@ -187,6 +202,7 @@ export const ChannelList = memo(function ChannelList({
   scale,
   search,
   numberDigits,
+  guides,
   onFocus,
   onSelect,
   onWheel,
@@ -206,7 +222,7 @@ export const ChannelList = memo(function ChannelList({
    * The rail has always done this for the same reason, since its own position zero is the title
    * bar rather than a category.
    */
-  const win = useNavigableWindow(channels.length, Math.max(0, index), height, scale);
+  const win = useNavigableWindow(channels.length, Math.max(0, index), height, scale, guides ? 144 : undefined);
 
   /**
    * Whether the list has stopped moving.
@@ -293,6 +309,7 @@ export const ChannelList = memo(function ChannelList({
         // one slot's contents rather than creating a new element and a new image.
         key={i % win.slots}
         channel={c}
+        schedule={guides ? guides[c.id] ?? null : undefined}
         index={i}
         cursor={focused && i === index}
         pointerMode={pointerMode}

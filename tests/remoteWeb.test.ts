@@ -6738,6 +6738,8 @@ test("the order dialog offers the settled option sequence per scope and kind", a
     "alphabetical",
     "rating",
     "release-date",
+    "date-added",
+    "date-updated",
     "custom",
   ]);
 
@@ -6748,6 +6750,8 @@ test("the order dialog offers the settled option sequence per scope and kind", a
     "alphabetical",
     "rating",
     "release-date",
+    "date-added",
+    "date-updated",
     "custom",
   ]);
 });

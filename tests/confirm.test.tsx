@@ -109,3 +109,17 @@ test("a busy confirmation cannot be dismissed, re-answered or timed out", async 
   expect(onCancel).toHaveBeenCalledTimes(1);
   expect(onConfirm).not.toHaveBeenCalled();
 });
+
+test("Tri exit marks the active button even when native focus is lost", () => {
+  const cancel = vi.fn();
+  const view = render(<ExitDialog onCancel={cancel} />);
+  const choice = () => view.container.querySelector('[data-choice="active"]')?.textContent;
+  expect(choice()).toBe("Keep app open");
+  act(() => { pressKey(KEY.RIGHT); });
+  expect(choice()).toBe("Exit app");
+  act(() => { pressKey(KEY.LEFT); });
+  expect(choice()).toBe("Keep app open");
+  (document.activeElement as HTMLElement)?.blur();
+  act(() => { pressKey(KEY.ENTER); });
+  expect(cancel).toHaveBeenCalledTimes(1);
+});

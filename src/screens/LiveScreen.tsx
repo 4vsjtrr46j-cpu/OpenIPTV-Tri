@@ -1,3 +1,6 @@
+import { TriGrid, useNearbyGuides } from "../components/TriGrid";
+import { ChannelPreview } from "../components/ChannelPreview";
+import { isTri } from "../services/triPicture";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import type { Chrome } from "../hooks/useChrome";
@@ -7,6 +10,7 @@ import { applyLineupMutation, useLineup } from "../stores/lineup";
 import { usePersonal } from "../stores/personal";
 import { useLibrary, type ChannelGuide, type GuideProgramme } from "../stores/library";
 import { useSettings } from "../stores/settings";
+import { PictureMenu } from "../components/PictureMenu";
 import { hasNativePlayer } from "../services/android";
 import { isEditingTextInput } from "../services/inputEditing";
 import { isTV } from "../services/tvPlatform";
@@ -684,8 +688,18 @@ export function LiveScreen({
   useEffect(() => {
     if (current?.mode !== "live") return;
     const playing = channels.find((channel) => channel.id === current.id);
-    if (playing?.xtream) void loadGuide(playing);
-  }, [channels, current?.id, current?.mode, loadGuide]);
+    if (!playing?.xtream || !inputEnabled || guideChannelId || view === "panel") return;
+    const refresh = () => {
+      if (!document.hidden) void loadGuide(playing);
+    };
+    refresh();
+    const timer = window.setInterval(refresh, 15000);
+    document.addEventListener("visibilitychange", refresh);
+    return () => {
+      window.clearInterval(timer);
+      document.removeEventListener("visibilitychange", refresh);
+    };
+  }, [channels, current?.id, current?.mode, loadGuide, inputEnabled, guideChannelId, view]);
 
   useEffect(() => {
     if (!guideChannelId) return;
@@ -699,14 +713,19 @@ export function LiveScreen({
 
   useEffect(() => {
     window.clearTimeout(guideTimer.current);
-    if (view !== "panel" || pane !== "list" || guideChannelId) return;
+    if (!inputEnabled || view !== "panel" || pane !== "list" || guideChannelId) return;
     const focused = column[index];
     if (!focused?.xtream) return;
-    guideTimer.current = window.setTimeout(() => {
-      void useLibrary.getState().loadGuide(focused);
-    }, RAIL_REFRESH_MS);
-    return () => window.clearTimeout(guideTimer.current);
-  }, [column, guideChannelId, index, pane, view]);
+    const update = () => {
+      if (!document.hidden) void loadGuide(focused);
+    };
+    guideTimer.current = window.setTimeout(update, RAIL_REFRESH_MS);
+    const timer = window.setInterval(update, 15000);
+    return () => {
+      window.clearTimeout(guideTimer.current);
+      window.clearInterval(timer);
+    };
+  }, [column, guideChannelId, index, pane, view, inputEnabled, loadGuide]);
 
   /** The channel as it is now, for callbacks that run between renders. */
   const currentRef = useRef<PlaybackTarget | null>(null);
@@ -1759,9 +1778,14 @@ export function LiveScreen({
     leaveFinite();
   }, [current, leaveFinite, playbackDrawer]);
 
+  const [pictureMenu, setPictureMenu] = useState(false);
   const onDeckAction = useCallback(
     (action: PlaybackDeckAction) => {
       switch (action) {
+        case "picture-fit":
+          closeDeck();
+          setPictureMenu(true);
+          break;
         case "go-live":
           playback.goLive();
           break;
@@ -2261,6 +2285,7 @@ export function LiveScreen({
     ],
   );
 
+  const [grid, setGrid] = useState(false);
   const onPanelKey: SurfaceKeyHandler = useCallback(
     (code, event) => {
       // The channel panel.
@@ -2444,6 +2469,11 @@ export function LiveScreen({
         }
         if (code === inlineEnd || code === KEY.ENTER) {
           event.preventDefault();
+          const highlighted = column[index];
+          if (isTri() && code === inlineEnd && highlighted?.xtream) {
+            if (!event.repeat) setGrid(true);
+            return;
+          }
           chooseChannel();
           return;
         }
@@ -2669,6 +2699,15 @@ export function LiveScreen({
   const panelCategoryTotal = exitingSearch?.categoryTotal ?? categoryResults.total;
   const panelSearchPending =
     !!panelQuery.trim() && (loading || (!exitingSearch && query.trim() !== applied.trim()));
+  const preview = isTri() && inputEnabled && panelOpen && pane === "list" &&
+    !modal && !guideChannelId && !loadingPlaylist && !loading && !panelSearchPending
+    ? panelChannels[panelIndex] : undefined;
+  const richList = isTri() && !!panelChannels[0]?.xtream;
+  useNearbyGuides(panelChannels, Math.max(0,panelIndex), richList && panelOpen && inputEnabled && !modal);
+  useEffect(() => {
+    if (!panelOpen || !inputEnabled || modal) setGrid(false);
+  }, [panelOpen, inputEnabled, modal]);
+
 
   /**
    * Handlers the panel hands to its rows.
@@ -2899,6 +2938,7 @@ export function LiveScreen({
       {/* ---- layer 1, the player -------------------------------------------------- */}
       {/* Native TV players draw beneath the page, so a browser video element would
           cover their picture with an opaque black box. */}
+      {pictureMenu && current && <PictureMenu onClose={() => setPictureMenu(false)} />}
       {!hasNativePlayer() && (
         <video ref={videoRef} className="video" playsInline muted={false} />
       )}
@@ -3049,6 +3089,11 @@ export function LiveScreen({
           channel={bannerChannel}
           programme={{
             current: bannerGuide?.current?.title,
+            start: bannerGuide?.current?.startTimestamp,
+            end: bannerGuide?.current?.stopTimestamp,
+            next: bannerGuide?.next?.title,
+            nextStart: bannerGuide?.next?.startTimestamp,
+            status: bannerChannel.xtream ? bannerGuide?.state : undefined,
           }}
           targetKey={playback.shown?.id ?? bannerChannel.id}
         />
@@ -3280,6 +3325,19 @@ export function LiveScreen({
         </PlaybackDrawer>
       )}
 
+      {grid && preview?.xtream && (
+        <TriGrid channels={panelChannels} index={panelIndex} guides={guides}
+          move={setIndex} close={() => setGrid(false)}
+          tune={i => { setGrid(false); searchPick(i); }} />
+      )}
+      {!grid && preview?.xtream && (
+        <ChannelPreview
+          channel={preview}
+          guide={guides[preview.id]}
+          open={() => setGrid(true)}
+        />
+      )}
+
       {/* ---- layer 3, the panel ---------------------------------------------------- */}
       {panelHost &&
         !loadingPlaylist &&
@@ -3383,6 +3441,7 @@ export function LiveScreen({
                   />
                 )}
                 <ChannelList
+                  guides={richList ? guides : undefined}
                   channels={panelChannels}
                   category={
                     panelSearching ? t("channel.channels") : displayListName(lists[category])

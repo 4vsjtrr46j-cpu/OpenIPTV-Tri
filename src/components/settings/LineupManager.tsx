@@ -1009,6 +1009,8 @@ function OwnedLineupManager({
           ...(kind !== "live" ? [
             { value: "rating" as LineupOrderMode, label: t("vod.sortRating") },
             { value: "release-date" as LineupOrderMode, label: t("vod.sortReleaseDate") },
+            { value: "date-added" as LineupOrderMode, label: t("vod.sortAdded") },
+            { value: "date-updated" as LineupOrderMode, label: t("vod.sortUpdated") },
           ] : []),
           customOption,
         ],

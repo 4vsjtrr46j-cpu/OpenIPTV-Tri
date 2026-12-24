@@ -3355,3 +3355,57 @@ test("Playlists restores the destination section and closes when only one playli
   expect(screen.queryByRole("menu", { name: "Saved playlists" })).toBeNull();
   expect(document.querySelector(".vod-host:not(.hidden) [data-mode='series']")).toBeTruthy();
 });
+
+const mountTileHome = () => mountApp("", {
+  homeTiles: true, source: XTREAM_SOURCE, locale: "fr",
+  fetchImplementation: xtreamFetch(
+    [{ category_id: "10", category_name: "News" }],
+    [{ stream_id: "1", name: "Provider One", category_id: "10", stream_type: "live" }],
+  ),
+});
+
+test("Tri home navigates with the remote and restores the last tile on Back", async () => {
+  await mountTileHome();
+  expect(screen.getByRole("button", { name: "TV en direct" })).toBe(document.activeElement);
+  expect(played).toHaveLength(0);
+  for (const mode of ["movie", "series"]) {
+    press(KEY.RIGHT);
+    expect(document.activeElement?.textContent).toContain(mode === "movie" ? "Films" : "Séries");
+    press(KEY.ENTER);
+    await settle(350);
+    expect(document.querySelector(".tri-home")).toBeNull();
+    expect(document.querySelector(`.vod-screen[data-mode='${mode}']`)).toBeTruthy();
+    press(KEY.BACK);
+    await settle(50);
+    expect(document.activeElement?.textContent).toContain(mode === "movie" ? "Films" : "Séries");
+  }
+  press(KEY.BACK);
+  expect(document.querySelector('[role="dialog"],[role="alertdialog"]')).toBeTruthy();
+  press(KEY.BACK);
+  await settle(20);
+  expect(document.querySelector(".tri-home")).toBeTruthy();
+});
+
+test("Tri home opens Live directly and does not intercept single-mode playlists", async () => {
+  const view = await mountTileHome();
+  fireEvent.click(screen.getByRole("button", { name: "TV en direct" }));
+  await settle(300);
+  expect(panelOpen()).toBe(true);
+  view.unmount();
+  await mountApp(PLAYLIST, {homeTiles: true});
+  expect(document.querySelector(".tri-home")).toBeNull();
+});
+
+test("Tri opens picture settings with Down and saves manual framing", async () => {
+  await mountTileHome();
+  press(KEY.DOWN);
+  press(KEY.ENTER);
+  expect(screen.getByRole("dialog", { name: "Ajustement de l’écran" })).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", {name: /2,35:1/}));
+  expect(JSON.parse(localStorage.getItem("openiptv.settings")!).aspectId).toBe("ratio-235");
+  press(KEY.BACK);
+  expect(document.querySelector(".tri-picture")).toBeNull();
+  expect(document.activeElement?.textContent).toContain("Image et lecteur");
+  press(KEY.UP);
+  expect(document.activeElement?.textContent).toContain("TV en direct");
+});

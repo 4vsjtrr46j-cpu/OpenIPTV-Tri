@@ -1,3 +1,4 @@
+import { isRatio, manualRatios, webEngineEnabled } from "./triPicture";
 import type HlsType from "hls.js";
 import type { MediaTrack } from "../types";
 import { onAndroid } from "./android";
@@ -270,7 +271,7 @@ export interface PlaybackStats {
  * a startup limit, a rebuffer limit, frozen playhead sampling and the retry schedule. The
  * player reports what the engine does and leaves deciding what it means to the coordinator.
  */
-export const onTizen = (): boolean => typeof window !== "undefined" && !!window.webapis?.avplay;
+export const onTizen = (): boolean => !webEngineEnabled() && typeof window !== "undefined" && !!window.webapis?.avplay;
 
 /** AVPlay throws objects carrying its own error name, hls.js and the DOM throw Errors. */
 const codeOf = (e: unknown): string => {
@@ -324,6 +325,14 @@ const withStatus = (code: string, status: string): string =>
  * one. Its size must be non-zero and must track setDisplayRect.
  */
 const SURFACE_ID = "avplay-surface";
+
+function sizeSurface(x: number, y: number, width: number, height: number): void {
+  const el = document.getElementById(SURFACE_ID);
+  if (!el) return;
+  Object.assign(el.style, {
+    left: x + "px", top: y + "px", width: width + "px", height: height + "px",
+  });
+}
 
 function ensureSurface(): void {
   if (document.getElementById(SURFACE_ID)) return;
@@ -1045,6 +1054,7 @@ export class Player {
 
       // The rect is always in a 1920x1080 space whatever the panel or the app resolution,
       // and letterbox keeps a channel of any aspect from being stretched to fill it.
+      sizeSurface(0, 0, 1920, 1080);
       av.setDisplayRect(0, 0, 1920, 1080);
       this.nativeDisplayRect = "0,0,1920,1080";
       this.refreshFit();
@@ -1247,7 +1257,8 @@ export class Player {
                   if (waitForClock) this.avPlayStarting = true;
                   if (av.getState() !== "PLAYING") av.play(); // READY -> PLAYING
                   if (!current() || this.held || this.failed) return;
-                  if (this.fit === "auto") this.refreshFit();
+                  if (isRatio(this.fit)) this.nativeDisplayRect = "";
+                  if (this.fit === "auto" || isRatio(this.fit)) this.refreshFit();
                   if (!waitForClock) {
                     this.emit({ type: "playing" });
                     refreshAudio();
@@ -1361,6 +1372,7 @@ export class Player {
   }
 
   private effectiveFit(shape?: VideoShape): ResolvedFit {
+    if (isRatio(this.fit)) return "stretch";
     if (this.fit !== "auto") return this.fit;
     if (this.mode === "finite") return "fit";
     if (this.android)
@@ -1394,6 +1406,7 @@ export class Player {
       ? this.nativeVideoShape()
       : undefined;
     const effective = this.effectiveFit(shape);
+    const ratio = isRatio(fit) ? manualRatios[fit] : null;
     if (this.android) {
       this.android.command("fit", { fit: effective });
       return;
@@ -1401,11 +1414,14 @@ export class Player {
     if (onTizen()) {
       try {
         const av = this.avplay();
-        const autoRect = shape ? autoLiveVideoRect(shape) : null;
+        const autoRect = ratio
+          ? { x: (1920 - ratio.width) / 2, y: (1080 - ratio.height) / 2, width: ratio.width, height: ratio.height }
+          : shape ? autoLiveVideoRect(shape) : null;
         const rect = autoRect ?? { x: 0, y: 0, width: 1920, height: 1080 };
         const key = `${rect.x},${rect.y},${rect.width},${rect.height}`;
         if (av && key !== this.nativeDisplayRect) {
           av.setDisplayRect(rect.x, rect.y, rect.width, rect.height);
+          sizeSurface(rect.x, rect.y, rect.width, rect.height);
           this.nativeDisplayRect = key;
         }
         av?.setDisplayMethod?.(
@@ -1418,7 +1434,13 @@ export class Player {
       }
       return;
     }
-    if (this.video) this.video.style.objectFit = OBJECT_FIT[effective];
+    if (this.video) {
+      const style = this.video.style;
+      style.objectFit = OBJECT_FIT[effective];
+      style.width = ratio ? ratio.width / 19.2 + "%" : "";
+      style.height = ratio ? ratio.height / 10.8 + "%" : "";
+      style.margin = ratio ? "auto" : "";
+    }
   }
 
   /** Temporarily silence the audio without changing the live playback clock. */

@@ -158,10 +158,28 @@ interface LibraryState {
     detail: XtreamSeriesDetail,
     lastPlayed: LastPlayed | null,
   ) => SeriesContinueTarget | null;
-  loadGuide: (channel: Channel) => Promise<void>;
+  loadGuide: (channel: Channel, background?: AbortSignal) => Promise<void>;
   guideFor: (channelId: string) => ChannelGuide;
   retry: (frameKey: string) => Promise<void>;
   clear: () => void;
+}
+
+function programmePair(items: GuideProgramme[], now: number) {
+  const current = items.find(
+    (programme) =>
+      programme.startTimestamp !== undefined &&
+      programme.stopTimestamp !== undefined &&
+      programme.startTimestamp <= now &&
+      programme.stopTimestamp > now,
+  );
+  const nextAfter = current?.stopTimestamp ?? now;
+  const next = items.find(
+    (programme) =>
+      programme !== current &&
+      programme.startTimestamp !== undefined &&
+      programme.startTimestamp >= nextAfter,
+  );
+  return { current, next };
 }
 
 const GUIDE_TTL_MS = 5 * 60 * 1000;
@@ -757,6 +775,8 @@ function sameLibraryItem(left: LibraryItem, right: LibraryItem): boolean {
     left.name !== right.name ||
     left.logo !== right.logo ||
     left.year !== right.year ||
+    left.addedAt !== right.addedAt ||
+    left.updatedAt !== right.updatedAt ||
     left.rating !== right.rating
   )
     return false;
@@ -1562,7 +1582,7 @@ export const useLibrary = create<LibraryState>((set, get) => ({
           value,
           (item) => item.key,
           (item) => item.name,
-          (item) => ({ rating: item.rating, year: item.year }),
+          (item) => item,
         ),
         stale: false,
       };
@@ -1588,7 +1608,7 @@ export const useLibrary = create<LibraryState>((set, get) => ({
         frame.items.map(withLoadedMetadata),
         (item) => item.key,
         (item) => item.name,
-        (item) => ({ rating: item.rating, year: item.year }),
+        (item) => item,
       ),
       stale: staleResources.has(categoryKey) || (indexed && staleResources.has(`${kind}:all`)),
       ...(resourceError(frame) ? { error: resourceError(frame) } : {}),
@@ -1607,15 +1627,22 @@ export const useLibrary = create<LibraryState>((set, get) => ({
     return continueForSeries(detail, lastPlayed);
   },
 
-  async loadGuide(channel) {
+  async loadGuide(channel, background) {
     const playlist = selected;
     const metadata = channel.xtream;
     if (!playlist || !metadata || metadata.playlistId !== playlist.id) return;
     const held = get().guides[channel.id];
-    if (held?.fetchedAt && Date.now() - held.fetchedAt <= GUIDE_TTL_MS) return;
+    if (held?.fetchedAt && Date.now() - held.fetchedAt <= GUIDE_TTL_MS) {
+      const pair = programmePair(held.items, Math.floor(Date.now() / 1000));
+      if (pair.current !== held.current || pair.next !== held.next) {
+        set({ guides: { ...get().guides, [channel.id]: { ...held, ...pair } } });
+      }
+      return;
+    }
     if (guideChannelId === channel.id && guideController) return;
 
-    if (guideController) {
+    if (background && (background.aborted || held?.state === "loading")) return;
+    if (!background && guideController) {
       guideController.abort();
       const abandoned = get().guides[guideChannelId];
       if (abandoned?.state === "loading") {
@@ -1623,20 +1650,24 @@ export const useLibrary = create<LibraryState>((set, get) => ({
       }
     }
     const controller = new AbortController();
-    guideController = controller;
-    guideChannelId = channel.id;
+    const signal = background ?? controller.signal;
+    if (!background) {
+      guideController = controller;
+      guideChannelId = channel.id;
+    }
     const owned = generation;
-    set({
+    if (!background) set({
       guides: {
         ...get().guides,
-        [channel.id]: { state: "loading", items: held?.items ?? [] },
+        [channel.id]: { state: "loading", items: held?.items ?? [], ...programmePair(held?.items ?? [], Math.floor(Date.now() / 1000)) },
       },
     });
     try {
       const session = await sessionFor(playlist);
-      if (controller.signal.aborted || owned !== generation) return;
-      const programmes = await loadXtreamGuide(session, metadata.streamId, controller.signal);
-      if (controller.signal.aborted || owned !== generation) return;
+      if (signal.aborted || owned !== generation) return;
+      const programmes = await loadXtreamGuide(session, metadata.streamId, signal);
+      if (signal.aborted || owned !== generation) return;
+      if (background && get().guides[channel.id] !== held) return;
       const now = Math.floor(Date.now() / 1000);
       const items: GuideProgramme[] = programmes
         .map((programme) => {
@@ -1648,20 +1679,7 @@ export const useLibrary = create<LibraryState>((set, get) => ({
             (left.startTimestamp ?? Number.MAX_SAFE_INTEGER) -
             (right.startTimestamp ?? Number.MAX_SAFE_INTEGER),
         );
-      const current = items.find(
-        (programme) =>
-          programme.startTimestamp !== undefined &&
-          programme.stopTimestamp !== undefined &&
-          programme.startTimestamp <= now &&
-          programme.stopTimestamp > now,
-      );
-      const nextAfter = current?.stopTimestamp ?? now;
-      const next = items.find(
-        (programme) =>
-          programme !== current &&
-          programme.startTimestamp !== undefined &&
-          programme.startTimestamp >= nextAfter,
-      );
+      const { current, next } = programmePair(items, now);
       set({
         guides: {
           ...get().guides,
@@ -1675,7 +1693,7 @@ export const useLibrary = create<LibraryState>((set, get) => ({
         },
       });
     } catch (error) {
-      if (!controller.signal.aborted && owned === generation) {
+      if (!signal.aborted && owned === generation && (!background || get().guides[channel.id] === held)) {
         set({
           guides: {
             ...get().guides,

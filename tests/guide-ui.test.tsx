@@ -660,3 +660,54 @@ test.each(["stop", "ended"] as const)(
     expect(played[played.length - 1]).not.toContain("/timeshift/");
   },
 );
+
+test("Tri highlights channels without tuning, then opens their guide with Right", async () => {
+  document.documentElement.setAttribute("data-tri-home", "true");
+  try {
+    const fetchImplementation = async (input: string | URL) => {
+      const params = new URL(String(input)).searchParams;
+      const response = await xtreamFetch(input);
+      if (params.get("action") === "get_live_streams") {
+        const rows = await response.json();
+        return Response.json([...rows, { ...rows[0], stream_id: "2", name: "Provider Two" }]);
+      }
+      if (params.get("action") === "get_short_epg" && params.get("stream_id") === "2") {
+        const data = await response.json();
+        data.epg_listings[1].title = btoa("Second bulletin");
+        return Response.json(data);
+      }
+      return response;
+    };
+    await mountApp("", { source: XTREAM_SOURCE, fetchImplementation });
+    const card = () => document.querySelector(".tri-preview")?.textContent;
+    await settle(480);
+    expect(card()).toContain("News at Noon");
+    expect(card()).toContain("Weather");
+    expect(document.querySelector(".list .tri-row-title")?.textContent).toContain("News at Noon");
+    expect(document.querySelector(".list")?.textContent).toContain("Second bulletin");
+    const count = played.length;
+    press(KEY.DOWN);
+    expect(card()).not.toContain("News at Noon");
+    await settle(220);
+    expect(card()).toContain("Second bulletin");
+    expect(played.length).toBe(count);
+    press(KEY.RIGHT);
+    await settle(0);
+    const selectedTitle = () => document.querySelector(".tri-grid .chosen")?.textContent;
+    expect(selectedTitle()).toBe("Second bulletin");
+    press(KEY.RIGHT);
+    expect(selectedTitle()).toBe("Weather");
+    press(KEY.LEFT);
+    expect(selectedTitle()).toBe("Second bulletin");
+    press(KEY.UP);
+    expect(selectedTitle()).toBe("News at Noon");
+    press(KEY.DOWN);
+    expect(selectedTitle()).toBe("Second bulletin");
+    expect(played.length).toBe(count);
+    press(KEY.BACK);
+    await settle(250);
+    expect(card()).toContain("Provider Two");
+  } finally {
+    document.documentElement.removeAttribute("data-tri-home");
+  }
+});

@@ -2,6 +2,13 @@
 
 Notable changes, newest first, in the format of [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## OpenIPTV Tri 2.3.9
+
+- L’accueil donne accès aux chaînes, films, séries et réglages du lecteur.
+- Le catalogue propose le tri par date d’ajout et des filtres.
+- La liste des chaînes Xtream affiche le programme en cours et ouvre une grille horaire.
+- La confirmation de sortie met en évidence le bouton sélectionné.
+
 ## 2.3.4
 
 - The clock can stay visible during playback, appear with menus or remain hidden.

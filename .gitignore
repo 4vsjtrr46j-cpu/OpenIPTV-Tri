@@ -39,3 +39,26 @@ signature*.xml
 .cursor/
 .superpowers/
 .windsurf/
+
+# OpenIPTV Tri — keep private playlists and signing data on the device.
+*.m3u
+*.m3u8
+!demo/nasa.m3u
+*.xmltv
+*.xml.gz
+*.p7b
+*.der
+*.mobileprovision
+*.sqlite*
+*.db
+*.har
+*.kdbx
+*.ovpn
+*.zip
+*.tar.gz
+*.bundle
+*.token
+*.secret
+*.credentials
+private/
+.github/

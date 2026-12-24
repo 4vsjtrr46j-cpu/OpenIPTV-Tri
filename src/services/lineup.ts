@@ -72,11 +72,15 @@ export type LineupOrderMode =
   | "number"
   | "custom"
   | "rating"
+  | "date-added"
+  | "date-updated"
   | "release-date";
 
 export interface LineupOrderValues {
   rating?: string | number;
   year?: string | number;
+  addedAt?: number;
+  updatedAt?: number;
 }
 
 export const isSyntheticVodOrder = (key: string) =>
@@ -402,7 +406,7 @@ function orderMode(value: unknown, content = false): LineupOrderMode {
   return value === "alphabetical" ||
     value === "number" ||
     value === "custom" ||
-    (content && (value === "rating" || value === "release-date"))
+    (content && (value === "rating" || value === "release-date" || value === "date-added" || value === "date-updated"))
     ? value
     : "provider";
 }
@@ -818,11 +822,13 @@ export function orderedItems<T>(
       )
       .map((entry) => entry.item);
   }
-  if (mode === "rating" || mode === "release-date") {
+  if (mode === "rating" || mode === "release-date" || mode === "date-added" || mode === "date-updated") {
     return items
       .map((item, index) => {
         const metadata = valuesOf?.(item);
-        const raw = mode === "rating" ? metadata?.rating : metadata?.year;
+        const raw = mode === "date-added" ? metadata?.addedAt
+          : mode === "date-updated" ? metadata?.updatedAt
+          : mode === "rating" ? metadata?.rating : metadata?.year;
         const value = mode === "rating" ? Number(raw) : Number.parseInt(String(raw), 10);
         return { item, index, value: Number.isFinite(value) ? value : 0 };
       })

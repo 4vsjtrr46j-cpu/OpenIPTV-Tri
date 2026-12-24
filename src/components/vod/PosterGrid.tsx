@@ -39,6 +39,7 @@ export interface PosterItem {
   metadata: string;
   rating: string;
   favourite: boolean;
+  recent?: boolean;
   progressPercent?: number;
 }
 
@@ -69,7 +70,7 @@ const PosterCell = memo(function PosterCell({
   const marqueeGroup = useMemo(createMarqueeGroup, []);
   const rating = item.rating ? t("vod.rating", { rating: item.rating }) : "";
   const favourite = item.favourite ? t("vod.inFavourites") : "";
-  const label = [item.title || t("vod.untitled"), item.metadata, rating, favourite]
+  const label = [item.title || t("vod.untitled"), item.metadata, rating, favourite, item.recent ? t("vod.week") : ""]
     .filter(Boolean)
     .join(", ");
   return (
@@ -105,6 +106,7 @@ const PosterCell = memo(function PosterCell({
             placeholderIcon={item.kind}
             fetchable={fetchable}
           />
+          {item.recent && <span className="poster-recent" aria-hidden="true">{t("vod.fresh")}</span>}
           {item.favourite && (
             <span className="poster-favourite" aria-hidden="true">
               <Icon name="star" />

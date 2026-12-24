@@ -3461,3 +3461,49 @@ test("a warm AVPlay recovery announces buffering like the hls.js path", () => {
   player.warmRecover("network");
   expect(events.map((event) => event.type)).toContain("buffering-start");
 });
+
+test("Tri centres forced cinema framing and restores automatic fit", () => {
+  const rect = vi.spyOn(av, "setDisplayRect");
+  player.play(finiteRequest());
+  av.prepared?.ok();
+  player.setFit("ratio-235");
+  expect(rect).toHaveBeenLastCalledWith(0, 132, 1920, 816);
+  expect(av.calls.filter(x => x.startsWith("setDisplayMethod:")).pop()).toBe("setDisplayMethod:PLAYER_DISPLAY_MODE_FULL_SCREEN");
+  const surface = document.getElementById("avplay-surface")!;
+  expect(surface.style.height).toBe("816px");
+  expect(surface.style.top).toBe("132px");
+  player.setFit("ratio-240");
+  expect(rect).toHaveBeenLastCalledWith(0, 140, 1920, 800);
+  player.setFit("ratio-4-3");
+  expect(rect).toHaveBeenLastCalledWith(240, 0, 1440, 1080);
+  expect(surface.style.left).toBe("240px");
+  player.setFit("fit");
+  expect(surface.style.width).toBe("1920px");
+  expect(surface.style.left).toBe("0px");
+  expect(rect).toHaveBeenLastCalledWith(0, 0, 1920, 1080);
+  expect(av.calls.filter(x => x.startsWith("setDisplayMethod:")).pop()).toBe("setDisplayMethod:PLAYER_DISPLAY_MODE_LETTER_BOX");
+});
+
+test("Tri switches the Tizen playback surface to HTML5 and back", async () => {
+  const { selectWebEngine } = await import("../src/services/triPicture");
+  const { hasNativePlayer } = await import("../src/services/android");
+  document.documentElement.setAttribute("data-tri-home", "true");
+  try {
+    selectWebEngine(true);
+    expect(hasNativePlayer()).toBe(false);
+    const browser = new Player(() => {});
+    const video = document.createElement("video");
+    browser.attach(video);
+    browser.setFit("ratio-240");
+    expect(video.style.objectFit).toBe("fill");
+    expect(parseFloat(video.style.height)).toBeCloseTo(74.074, 2);
+    browser.setFit("fit");
+    expect(video.style.height).toBe("");
+    expect(video.style.objectFit).toBe("contain");
+    browser.stop();
+  } finally {
+    selectWebEngine(false);
+    document.documentElement.removeAttribute("data-tri-home");
+  }
+  expect(hasNativePlayer()).toBe(true);
+});

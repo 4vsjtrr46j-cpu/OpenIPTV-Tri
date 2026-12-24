@@ -1,4 +1,5 @@
 import { useLayoutEffect, useRef, useState } from "react";
+import { isRatio } from "../../services/triPicture";
 import { ASPECTS, useSettings } from "../../stores/settings";
 import { useLocale } from "../../hooks/useLocale";
 import { Choice, PageHeader, Row, Toggle } from "./Field";
@@ -34,7 +35,7 @@ export function Playback({
   }, [navigation.open, t]);
   const aspects = ASPECTS.map((aspect) => ({
     ...aspect,
-    label: t(
+    label: isRatio(aspect.id) ? aspect.label : t(
       aspect.id === "auto"
         ? "settings.auto"
         : aspect.id === "fill"
@@ -43,7 +44,7 @@ export function Playback({
             ? "settings.fit"
             : "settings.stretch",
     ),
-    note: t(
+    note: isRatio(aspect.id) ? t("settings.screenFit") + " · " + aspect.label : t(
       aspect.id === "auto"
         ? "settings.autoHint"
         : aspect.id === "fill"
@@ -62,12 +63,14 @@ export function Playback({
         label={t("settings.screenFit")}
         hint={aspects.find((a) => a.id === s.aspectId)?.note}
       >
-        <Choice
-          label={t("settings.screenFit")}
-          options={aspects}
-          value={s.aspectId}
-          onChange={(id) => s.set("aspectId", id)}
-        />
+        <div className="tri-aspects">
+          <Choice
+            label={t("settings.screenFit")}
+            options={aspects}
+            value={s.aspectId}
+            onChange={(id) => s.set("aspectId", id)}
+          />
+        </div>
       </Row>
       <Row label={t("quality.title")} hint={t(`quality.${s.streamQuality}Hint`)}>
         <Choice

@@ -615,3 +615,15 @@ test("an empty current title leaves the banner category and quality intact", () 
   expect(view.container.querySelector(".pb-group")?.textContent).toBe("World news");
   expect(view.container.querySelector(".pb-quality")?.textContent).toBe("HD");
 });
+
+test("Tri live EPG shows the programme, local times, progress and upcoming title", () => {
+  const now = Math.floor(Date.now() / 1000);
+  const channel = { id: "one", name: "First", number: 1, group: "News", url: "http://example.invalid/live" };
+  render(<PlaybackBanner channel={channel} programme={{
+    current: "Bulletin", start: now - 300, end: now + 300, next: "Weather", nextStart: now + 300,
+  }} />);
+  expect(document.querySelector(".pb-programme")?.textContent).toContain("Bulletin");
+  expect(document.querySelector(".tri-epg b")?.textContent).toContain("–");
+  expect(document.querySelector(".tri-epg")?.textContent).toContain("Weather");
+  expect(document.querySelector("progress")?.max).toBe(600);
+});

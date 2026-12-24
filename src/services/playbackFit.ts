@@ -1,5 +1,6 @@
-export type Fit = "auto" | "fit" | "fill" | "stretch";
-export type ResolvedFit = Exclude<Fit, "auto">;
+import { isRatio, type RatioKey } from "./triPicture";
+export type Fit = RatioKey | "auto" | "fit" | "fill" | "stretch";
+export type ResolvedFit = Exclude<Fit, "auto" | RatioKey>;
 
 export interface VideoShape {
   width?: number;
@@ -40,6 +41,7 @@ export function resolveFit(
   shape: VideoShape,
   screenAspect = 16 / 9,
 ): ResolvedFit {
+  if (isRatio(fit)) return "stretch";
   if (fit !== "auto") return fit;
   const ratio = videoAspectRatio(shape);
   if (

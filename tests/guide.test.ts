@@ -244,3 +244,33 @@ test("guide data is reused briefly and refetched after its memory lifetime", asy
   await useLibrary.getState().loadGuide(channel());
   expect(guideRequests).toBe(2);
 });
+
+test("Tri uses full EPG when short guide is empty and rolls over without a second download", async () => {
+  vi.useFakeTimers();
+  const now = Math.floor(Date.now() / 1000);
+  let downloads = 0;
+  try {
+    const { useLibrary } = await loadStore(async (input) => {
+      const action = new URL(String(input)).searchParams.get("action");
+      if (action === "get_short_epg") return jsonResponse({ epg_listings: [] });
+      if (action !== "get_simple_data_table") return jsonResponse(auth);
+      downloads++;
+      return jsonResponse({ epg_listings: [
+        programme("A", now - 60, now + 30, { id: "", epg_id: 55, start_timestamp: (now - 60) * 1000 }),
+        programme("B", now + 30, now + 90, { id: "", epg_id: 55, stop_timestamp: null, end_timestamp: now + 90 }),
+      ] });
+    });
+    useLibrary.getState().selectPlaylist(playlist);
+    await useLibrary.getState().loadGuide(channel());
+    const guide = () => useLibrary.getState().guideFor(channel().id);
+    expect(guide().current?.title).toBe("Programme A");
+    expect(guide().next?.title).toBe("Programme B");
+    await vi.advanceTimersByTimeAsync(30000);
+    await useLibrary.getState().loadGuide(channel());
+    expect(guide().current?.title).toBe("Programme B");
+    expect(guide().next).toBeUndefined();
+    expect(downloads).toBe(1);
+  } finally {
+    vi.useRealTimers();
+  }
+});

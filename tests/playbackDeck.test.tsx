@@ -2224,3 +2224,16 @@ test("a disabled deck ignores window keys and never arms its close timer", () =>
   expect(deckVisible()).toBe(true);
   expect(props.onClose).not.toHaveBeenCalled();
 });
+
+test("Tri offers a picture control without requiring subtitle or audio tracks", () => {
+  document.documentElement.setAttribute("data-tri-home", "true");
+  try {
+    const props = renderDeckProps();
+    render(<Harness {...props} initialFocus="picture-fit" />);
+    expect(selectedControl()).toBe("picture-fit");
+    press(KEY.ENTER);
+    expect(props.onAction).toHaveBeenCalledWith("picture-fit");
+  } finally {
+    document.documentElement.removeAttribute("data-tri-home");
+  }
+});

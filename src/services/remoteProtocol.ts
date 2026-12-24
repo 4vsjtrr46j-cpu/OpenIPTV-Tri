@@ -687,6 +687,8 @@ export function remoteSnapshot(): RemoteSnapshot {
       orderCustom: t("lineup.orderCustom" as MessageKey),
       orderRating: t("vod.sortRating"),
       orderReleaseDate: t("vod.sortReleaseDate"),
+      orderAdded: t("vod.sortAdded"),
+      orderUpdated: t("vod.sortUpdated"),
       screenFit: t("settings.screenFit"),
       streamQuality: t("quality.title"),
       readAddress: t("playlist.readAddress"),

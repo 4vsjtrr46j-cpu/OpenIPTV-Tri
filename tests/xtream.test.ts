@@ -384,6 +384,22 @@ describe("catalogue normalisation", () => {
     },
   );
 
+  test("keeps addition separate from last changes across catalogue formats", async () => {
+    payloadByAction({
+      authenticate: authentication(),
+      get_vod_streams: [{stream_id: 1, name: "A", added: "1700000000", year: 1980}],
+      get_series: [{series_id: 2, name: "B", added: "invalid", last_modified: 1710000000000},
+        {series_id: 3, name: "C", date_added: "2024-01-01 00:00:00Z"}],
+    });
+    const session = await authenticateXtream(source);
+    const movies = await loadXtreamMovies(session, "p", "8");
+    const series = await loadXtreamSeries(session, "p", "9");
+    expect(movies[0].addedAt).toBe(1700000000000);
+    expect(series[0].addedAt).toBeUndefined();
+    expect(series[0].updatedAt).toBe(1710000000000);
+    expect(series[1].addedAt).toBe(1704067200000);
+  });
+
   test("loads movie and series categories through their exact endpoint parameters", async () => {
     const fetch = payloadByAction({
       authenticate: authentication(),

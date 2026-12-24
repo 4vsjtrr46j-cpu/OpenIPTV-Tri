@@ -112,6 +112,8 @@ export function formatEpisodePlaybackName(
 }
 
 export interface XtreamMovie {
+  addedAt?: number;
+  updatedAt?: number;
   key: string;
   streamId: string;
   categoryKey: string;
@@ -124,6 +126,8 @@ export interface XtreamMovie {
 }
 
 export interface XtreamSeries {
+  addedAt?: number;
+  updatedAt?: number;
   key: string;
   seriesId: string;
   categoryKey: string;
@@ -173,6 +177,7 @@ export interface XtreamSeriesDetail extends XtreamSeries {
 }
 
 export interface XtreamProgramme {
+  artwork?: string;
   id: string;
   title: string;
   description: string;
@@ -1309,6 +1314,22 @@ export async function searchXtreamCatalogue(
   };
 }
 
+// Provider catalogue times are independent of the production year.
+export function catalogueTime(...values: unknown[]): number | undefined {
+  for (const value of values) {
+    if (typeof value !== "string" && typeof value !== "number") continue;
+    const input = String(value).trim();
+    let ms: number;
+    if (/^\d{9,10}$/.test(input)) ms = Number(input) * 1000;
+    else if (/^\d{12,13}$/.test(input)) ms = Number(input);
+    else if (/^\d{4}-\d{2}-\d{2}(?:[ T]\d{2}:\d{2}.*)?$/.test(input))
+      ms = Date.parse(input.replace(" ", "T"));
+    else continue;
+    if (Number.isFinite(ms) && ms > 0) return ms;
+  }
+  return undefined;
+}
+
 const vodName = (value: Record<string, unknown>): string =>
   normalizeProviderText(value.title) || normalizeProviderText(value.name);
 
@@ -1340,6 +1361,8 @@ export async function loadXtreamMovies(
       logo: address(movie.stream_icon, session.streamOrigin),
       ...(extension !== undefined ? { extension } : {}),
       directSource,
+      addedAt: catalogueTime(movie.added, movie.added_at, movie.date_added, movie.created_at),
+      updatedAt: catalogueTime(movie.last_modified, movie.updated_at),
       year: yearFrom([movie.year, movie.releaseDate, movie.release_date, movie.releasedate]),
       rating: normalizeXtreamRating(movie.rating, movie.rating_5based),
     };
@@ -1387,6 +1410,8 @@ export async function loadXtreamSeries(
       categoryKey: vodCategoryKey("series", itemCategory),
       name,
       logo: address(series.cover, session.streamOrigin),
+      addedAt: catalogueTime(series.added, series.added_at, series.date_added, series.created_at),
+      updatedAt: catalogueTime(series.last_modified, series.updated_at),
       year: yearFrom([series.year, series.releaseDate, series.release_date, series.releasedate]),
       rating: normalizeXtreamRating(series.rating, series.rating_5based),
     };
@@ -1619,23 +1644,44 @@ export async function loadXtreamGuide(
   streamId: string,
   signal?: AbortSignal,
 ): Promise<XtreamProgramme[]> {
-  const payload = await api(
+  const request = (full: boolean) => api(
     session,
-    "get_short_epg",
-    { stream_id: streamId, limit: "20" },
+    full ? "get_simple_data_table" : "get_short_epg",
+    full ? { stream_id: streamId } : { stream_id: streamId, limit: "20" },
     { signal, maxBytes: XTREAM_LIMITS.categories },
   );
-  if (!isRecord(payload)) throw new Error("Xtream guide returned an invalid response");
+  let payload: unknown;
+  try {
+    payload = await request(false);
+  } catch (error) {
+    if (signal?.aborted) throw error;
+  }
+  const listings = (data: unknown) => records(isRecord(data) ? data.epg_listings : data);
+  let rows = listings(payload);
+  if (!rows.length && !signal?.aborted) {
+    try {
+      rows = listings(await request(true));
+    } catch (error) {
+      if (signal?.aborted || !payload) throw error;
+    }
+  }
+  const seconds = (value: unknown) => {
+    const n = integer(value);
+    return n && n >= 100000000000 ? Math.floor(n / 1000) : n;
+  };
   const result: XtreamProgramme[] = [];
   const seen = new Set<string>();
-  for (const programme of records(payload.epg_listings)) {
-    const id = text(programme.id) || text(programme.epg_id);
+  for (const programme of rows) {
+    const startTimestamp = seconds(programme.start_timestamp);
+    const stopTimestamp = seconds(programme.stop_timestamp ?? programme.end_timestamp);
+    const base = text(programme.id) || text(programme.epg_id) || streamId;
+    const start = startTimestamp ?? text(programme.start);
+    const id = text(programme.id) || (start ? `${base}:${start}` : text(programme.epg_id));
     if (!id || seen.has(id)) continue;
     seen.add(id);
-    const startTimestamp = integer(programme.start_timestamp);
-    const stopTimestamp = integer(programme.stop_timestamp);
     result.push({
       id,
+      artwork: address(programme.image || programme.cover || programme.icon, session.streamOrigin) || undefined,
       title: decodeBase64(programme.title),
       description: decodeBase64(programme.description),
       start: text(programme.start),

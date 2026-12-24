@@ -202,7 +202,7 @@ function orderMode(value: unknown): value is LineupOrderMode {
     value === "number" ||
     value === "custom" ||
     value === "rating" ||
-    value === "release-date"
+    value === "release-date" || value === "date-added" || value === "date-updated"
   );
 }
 
@@ -557,7 +557,7 @@ async function prepareDomainMutation(
     if (!category || (mutation.mode === "number" && category.kind !== "live")) return null;
     if (
       category.kind === "live" &&
-      (mutation.mode === "rating" || mutation.mode === "release-date")
+      (mutation.mode === "rating" || mutation.mode === "release-date" || mutation.mode === "date-added" || mutation.mode === "date-updated")
     )
       return null;
     return { type: mutation.type, categoryKey: key, mode: mutation.mode };

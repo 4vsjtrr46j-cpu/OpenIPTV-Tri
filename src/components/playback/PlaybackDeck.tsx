@@ -13,6 +13,7 @@ import type { PlaybackSnapshot, PlaybackTarget } from "../../types";
 import { Artwork } from "../Artwork";
 import { Icon, type IconName } from "../Icon";
 import { KeyGuide } from "../KeyGuide";
+import { isTri } from "../../services/triPicture";
 import { PlaybackIdentity } from "../PlaybackBanner";
 import { Text } from "../Text";
 import { SeekBar } from "./SeekBar";
@@ -27,6 +28,7 @@ export type PlaybackDeckFocus =
   | "play-pause"
   | "next"
   | "audio"
+  | "picture-fit"
   | "options"
   | "quality"
   | "subtitles";
@@ -98,6 +100,7 @@ const CONTROLS: Record<PlaybackDeckAction, { icon: IconName; key: MessageKey }> 
   "play-pause": { icon: "play", key: "common.playPause" },
   next: { icon: "next", key: "common.next" },
   audio: { icon: "audio", key: "deck.audio" },
+  "picture-fit": { icon: "tv", key: "settings.screenFit" },
   options: { icon: "sliders", key: "settings.playback" },
   quality: { icon: "quality", key: "quality.title" },
   subtitles: { icon: "subtitles", key: "deck.subtitles" },
@@ -309,6 +312,7 @@ export function PlaybackDeck({
       live && hasProgrammes
         ? ["options", "guide"]
         : ["quality", "audio", "subtitles", ...(live ? (["guide"] as const) : [])];
+    if (isTri()) end.unshift("picture-fit");
     return [head, centre, end, [...head, ...centre, ...end]];
   }, [hasProgrammes, live, showGoLive]);
 
@@ -787,7 +791,7 @@ export function PlaybackDeck({
         }
         onClick={() => activate(control)}
       >
-        <Icon name={icon} logicalDirection={control === "previous" || control === "next"} />
+        {control === "picture-fit" ? <span style={{fontSize:"0.66em",fontWeight:700}}>16:9</span> : <Icon name={icon} logicalDirection={control === "previous" || control === "next"} />}
       </button>
     );
   }

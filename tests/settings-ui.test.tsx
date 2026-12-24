@@ -1777,7 +1777,7 @@ test.each([{ kind: "movie" as const }, { kind: "series" as const }])(
       [...orderDialog()!.querySelectorAll("[data-lineup-order-option]")].map(
         (option) => option.dataset.lineupOrderOption,
       ),
-    ).toEqual(["provider", "alphabetical", "rating", "release-date", "custom"]);
+    ).toEqual(["provider", "alphabetical", "rating", "release-date", "date-added", "date-updated", "custom"]);
   },
 );
 

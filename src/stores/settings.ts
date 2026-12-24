@@ -1,3 +1,4 @@
+import { manualRatios, type RatioKey } from "../services/triPicture";
 import { create } from "zustand";
 import {
   availableContentModes,
@@ -54,6 +55,9 @@ export const ASPECTS = [
   },
   { id: "fill", label: "Fill", note: "Fills the screen, cropping the edges of the picture" },
   { id: "stretch", label: "Stretch", note: "Fills the screen by distorting the picture" },
+  ...(Object.keys(manualRatios) as RatioKey[]).map(id => ({
+    id, label: manualRatios[id].label, note: "Manual ratio",
+  })),
 ] as const;
 
 export type AspectId = (typeof ASPECTS)[number]["id"];

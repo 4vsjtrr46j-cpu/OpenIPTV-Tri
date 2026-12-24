@@ -1,3 +1,4 @@
+import { webEngineEnabled } from "./triPicture";
 import { isEditingTextInput } from "./inputEditing";
 
 interface AndroidBridge {
@@ -17,7 +18,7 @@ export const onAndroid = (): boolean =>
   typeof window !== "undefined" && typeof window.OpenIPTVAndroid?.postMessage === "function";
 
 export const hasNativePlayer = (): boolean =>
-  onAndroid() || (typeof window !== "undefined" && !!window.webapis?.avplay);
+  onAndroid() || (!webEngineEnabled() && typeof window !== "undefined" && !!window.webapis?.avplay);
 
 type AndroidMessage = Record<string, unknown>;
 export type AndroidDistribution = "direct" | "play";

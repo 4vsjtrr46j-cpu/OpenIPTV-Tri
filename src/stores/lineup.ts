@@ -1176,13 +1176,13 @@ export function createLineupController(options?: {
       mutation.type === "item-order.mode"
     ) {
       if (
-        !["provider", "alphabetical", "number", "custom", "rating", "release-date"].includes(
+        !["provider", "alphabetical", "number", "custom", "rating", "release-date", "date-added", "date-updated"].includes(
           mutation.mode,
         )
       ) {
         return invalid(state.revision, "invalid");
       }
-      const metadataOrder = mutation.mode === "rating" || mutation.mode === "release-date";
+      const metadataOrder = mutation.mode === "rating" || mutation.mode === "release-date" || mutation.mode === "date-added" || mutation.mode === "date-updated";
       if (metadataOrder) {
         if (mutation.type !== "item-order.mode") return invalid(state.revision, "invalid");
         const category = catalogue.categories.find((item) => item.key === mutation.categoryKey);

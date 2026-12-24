@@ -26,6 +26,8 @@ export function ExitDialog({
       body={t(blocked ? "exit.browserBlocked" : isTV() ? "exit.body" : "exit.browserBody")}
       confirmLabel={t("exit.confirm")}
       cancelLabel={t("exit.stay")}
+      exitChoice
+      captureInput
       destructive
       confirmIcon="power"
       cancelIcon={null}

@@ -16,6 +16,7 @@ import {
   type AppNavigationItem,
   appNavigationItems as buildAppNavigationItems,
 } from "./components/AppNavigation";
+import { TileHome } from "./components/TileHome";
 import { Clock } from "./components/Clock";
 import { ExitDialog, exitApp } from "./components/ExitDialog";
 import { UpdateDialog } from "./components/UpdateDialog";
@@ -96,7 +97,13 @@ const rememberedLiveChannel = () => {
   );
 };
 
-export default function App() {
+export default function App({ homeTiles = false }: { homeTiles?: boolean }) {
+  const [home, setHome] = useState(() => !!useSettings.getState().playlists.length);
+  const [lastTile, setLastTile] = useState<AppMode>("live");
+  const active = useSettings(state => state.activePlaylist());
+  const live = useSettings(state => state.showLive);
+  const movies = useSettings(state => state.showMovies);
+  const series = useSettings(state => state.showSeries);
   const initialized = useStartup((state) => state.initialized);
   const pending = useStartup((state) => state.pending);
   // Keep the chooser mounted until its exit transition has finished.
@@ -129,7 +136,19 @@ export default function App() {
     }
   }, [pending, playlists]);
   if (!initialized) return null;
+  const modes = availableContentModes(active?.source.kind ?? "m3u", {
+    showLive: live, showMovies: movies, showSeries: series,
+  });
+  const tiles = homeTiles && !!active && modes.length > 1;
+  if (!pending && !startupVisible && home && tiles) {
+    return <TileHome modes={modes} initial={lastTile} onOpen={mode => {
+      write(`app:last-mode:${active.id}`, mode);
+      setLastTile(mode);
+      setHome(false);
+    }} />;
+  }
   const access = {
+    onHome: homeTiles && (tiles || !active) ? (mode: AppMode) => { setLastTile(mode); setHome(true); } : undefined,
     remoteAccess,
     remoteAccessSupported,
     onSettingsVisibilityChange: setSettingsVisible,
@@ -142,12 +161,14 @@ export default function App() {
 }
 
 interface ApplicationAccess {
+  onHome?: (mode: AppMode) => void;
   remoteAccess: RemoteAccessControl;
   remoteAccessSupported: boolean;
   onSettingsVisibilityChange: (visible: boolean) => void;
 }
 
 function Application({
+  onHome,
   remoteAccess,
   remoteAccessSupported,
   onSettingsVisibilityChange,
@@ -269,7 +290,10 @@ function Application({
     setAppNavigationFocused(configured && !pointerInputActive());
   }, [configured, playlistShortcutAvailable, playlistShortcutOpen]);
   const [showExit, setShowExit] = useState(false);
-  const requestExit = useCallback(() => setShowExit(true), []);
+  const requestExit = useCallback(() => {
+    if (onHome) onHome(appMode);
+    else setShowExit(true);
+  }, [onHome, appMode]);
   const updatePrompt = useUpdates((state) => state.prompt);
   const updateVersion = useUpdates((state) => state.latest);
   const dismissUpdatePrompt = useUpdates((state) => state.dismissPrompt);
@@ -1757,6 +1781,7 @@ function Application({
               return;
             }
             useSetup.getState().clear();
+            if (onHome) { onHome("live"); return; }
             entryToast.show(
               activation.count > 0
                 ? t("playlist.loaded", { name: playlist.name, count: activation.count })

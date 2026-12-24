@@ -1469,7 +1469,7 @@ test.each([
   assert.deepEqual(orderNames(), [entries[0].name, entries[1].name]);
 });
 
-test.each(["rating", "release-date"] as const)(
+test.each(["rating", "release-date", "date-added", "date-updated"] as const)(
   "%s remains a content item order even when a Live category has a VOD shaped key",
   async (mode) => {
     const { applyLineupMutation, useLineup } = await loaded(null, {
@@ -1496,7 +1496,7 @@ test.each(["rating", "release-date"] as const)(
   },
 );
 
-test.each(["alphabetical", "rating", "release-date"] as const)(
+test.each(["alphabetical", "rating", "release-date", "date-added", "date-updated"] as const)(
   "%s content ordering survives a controller restart for provider and synthetic categories",
   async (mode) => {
     const store = await import("../src/stores/lineup");
@@ -1519,15 +1519,17 @@ test.each(["alphabetical", "rating", "release-date"] as const)(
     const restored = store.createLineupController();
     await restored.adoptCatalogue(playlist, sectioned, restored.prepareLineup(playlist));
     const items = Object.freeze([
-      Object.freeze({ id: "a", name: "Zulu", rating: "7", year: "2023" }),
-      Object.freeze({ id: "b", name: "Alpha", rating: "8", year: "2022" }),
-      Object.freeze({ id: "c", name: "Beta", rating: "9", year: "2024" }),
+      Object.freeze({ id: "a", name: "Zulu", rating: "7", year: "2023", addedAt: 10 }),
+      Object.freeze({ id: "b", name: "Alpha", rating: "8", year: "2022", addedAt: 30, updatedAt: 15 }),
+      Object.freeze({ id: "c", name: "Beta", rating: "9", year: "2024", updatedAt: 50 }),
       Object.freeze({ id: "d", name: "No metadata", rating: "", year: "" }),
     ]);
     const expected = {
       alphabetical: ["b", "c", "d", "a"],
       rating: ["c", "b", "a", "d"],
       "release-date": ["c", "a", "b", "d"],
+      "date-added": ["b", "a", "c", "d"],
+      "date-updated": ["c", "b", "a", "d"],
     }[mode];
     for (const categoryKey of keys) {
       assert.equal(restored.store.getState().itemOrderModes[categoryKey], mode);
@@ -1537,7 +1539,7 @@ test.each(["alphabetical", "rating", "release-date"] as const)(
           items,
           (item) => item.id,
           (item) => item.name,
-          (item) => ({ rating: item.rating, year: item.year }),
+          (item) => item,
         ).map((item) => item.id),
         expected,
       );

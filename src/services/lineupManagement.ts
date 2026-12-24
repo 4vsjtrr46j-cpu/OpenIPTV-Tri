@@ -585,7 +585,7 @@ function createViewLibrary(
             frame.items,
             (item) => item.key,
             (item) => item.name,
-            (item) => ({ rating: item.rating, year: item.year }),
+            (item) => item,
           ),
           stale: staleKeys.has(categoryKey),
           ...(error ? { error } : {}),

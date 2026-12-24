@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { pointerOnly } from "../hooks/usePointerAwake";
 import { KEY, useRemote } from "../hooks/useRemote";
 import { useSpatialNav } from "../hooks/useSpatialNav";
@@ -28,6 +28,7 @@ export function Confirm({
   busy = false,
   focusConfirm = false,
   captureInput = false,
+  exitChoice = false,
   extraAction,
   onConfirm,
   onCancel,
@@ -50,10 +51,17 @@ export function Confirm({
    * rather than only over the one that asked the question.
    */
   captureInput?: boolean;
+  exitChoice?: boolean;
   extraAction?: { label: string; onClick: () => void };
   onConfirm: () => void;
   onCancel: () => void;
 }) {
+  const selected = useRef(false);
+  const [leave, setLeave] = useState(false);
+  const chooseExit = (choice: boolean) => {
+    selected.current = choice;
+    setLeave(choice);
+  };
   const box = useRef<HTMLDivElement>(null);
   const { move } = useSpatialNav(box, true);
   const cancelRef = useRef<HTMLButtonElement>(null);
@@ -135,7 +143,11 @@ export function Confirm({
     }
     if ([KEY.LEFT, KEY.RIGHT, KEY.UP, KEY.DOWN].includes(code as never)) {
       event.preventDefault();
-      if (!busy) move(code);
+      if (exitChoice) {
+        const rtl = document.documentElement.dir === "rtl";
+        chooseExit(code === KEY.DOWN || code === (rtl ? KEY.LEFT : KEY.RIGHT));
+        (selected.current ? confirmRef : cancelRef).current?.focus();
+      } else if (!busy) move(code);
       return;
     }
     // Same boundary as Settings: a virtual Enter arrives as a key, not a click, so
@@ -145,6 +157,11 @@ export function Confirm({
       if (event.defaultPrevented) return;
       if (busy) {
         event.preventDefault();
+        return;
+      }
+      if (exitChoice) {
+        event.preventDefault();
+        if (!event.repeat) (selected.current ? confirmRef : cancelRef).current?.click();
         return;
       }
       const active = document.activeElement;
@@ -159,7 +176,7 @@ export function Confirm({
   return (
     <div className="dialog-scrim" onClick={() => dismiss.current()}>
       <div
-        className="dialog confirm-dialog"
+        className={exitChoice ? "dialog confirm-dialog tri-exit" : "dialog confirm-dialog"}
         ref={box}
         role="dialog"
         aria-modal="true"
@@ -187,6 +204,8 @@ export function Confirm({
           <button
             type="button"
             ref={cancelRef}
+            onFocus={() => { if (exitChoice) chooseExit(false); }}
+            data-choice={exitChoice && !leave ? "active" : undefined}
             className="btn tonal"
             disabled={busy}
             onPointerEnter={(event) => pointerOnly(() => event.currentTarget.focus())}
@@ -198,6 +217,8 @@ export function Confirm({
           <button
             type="button"
             ref={confirmRef}
+            onFocus={() => { if (exitChoice) chooseExit(true); }}
+            data-choice={exitChoice && leave ? "active" : undefined}
             className={`btn tonal ${destructive ? "danger" : confirmIcon ? "confirm-emphasis" : ""}`}
             disabled={busy}
             onPointerEnter={(event) => pointerOnly(() => event.currentTarget.focus())}

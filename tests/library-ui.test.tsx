@@ -19,7 +19,7 @@ import { DEFAULT_MARQUEE_DWELL_MS } from "../src/components/Text";
 import { RAIL_ROW_BASE, windowOf } from "../src/hooks/useWindowed";
 import * as viewport from "../src/hooks/useViewport";
 import * as artworkService from "../src/services/artwork";
-import { availableVodSorts, applyVodView } from "../src/screens/VodScreen";
+import { availableVodSorts, applyVodView, quickItems } from "../src/screens/VodScreen";
 import {
   finishPageEntry,
   hold,
@@ -1629,7 +1629,7 @@ test.each(["Movies", "Series"] as const)(
     expect(heading?.classList.contains("vod-category-title-skeleton")).toBe(true);
     expect(sort.disabled).toBe(true);
     expect(sort.classList.contains("vod-catalogue-action-skeleton")).toBe(true);
-    expect(sort.querySelectorAll(".vod-sort-size")).toHaveLength(6);
+    expect(sort.querySelectorAll(".vod-sort-size")).toHaveLength(8);
     expect(completions.length).toBeGreaterThan(0);
     held = false;
     await act(async () => {
@@ -1640,7 +1640,7 @@ test.each(["Movies", "Series"] as const)(
     expect(document.querySelector(".vod-catalogue-action")).toBe(sort);
     expect(heading?.classList.contains("vod-category-title-skeleton")).toBe(false);
     expect(sort.disabled).toBe(false);
-    expect(sort.querySelectorAll(".vod-sort-size")).toHaveLength(6);
+    expect(sort.querySelectorAll(".vod-sort-size")).toHaveLength(8);
   },
 );
 
@@ -4014,3 +4014,49 @@ test.each([
     expect(document.querySelector(".vod-details")).toBeTruthy();
   },
 );
+
+test("dates from the provider expose independent newest-first sorts", () => {
+  const items = [
+    { key: "old", name: "Old", rating: "", year: "2026", addedAt: 1, updatedAt: 5 },
+    { key: "none", name: "None", rating: "", year: "2025" },
+    { key: "new", name: "New", rating: "", year: "2001", addedAt: 2, updatedAt: 3 },
+  ];
+  expect(availableVodSorts(items)).toContain("date-added");
+  expect(availableVodSorts(items)).toContain("date-updated");
+  expect(applyVodView(items, "date-added").map(x => x.key)).toEqual(["new", "old", "none"]);
+  expect(applyVodView(items, "date-updated").map(x => x.key)).toEqual(["old", "new", "none"]);
+});
+
+test("weekly view excludes missing, future and stale timestamps and keeps equal dates stable", () => {
+  const now = Date.now();
+  const items = [now - 20, now + 10, undefined, now - 7 * 86400000, now - 1, now - 1]
+    .map((addedAt, index) => ({ key: String(index), addedAt }));
+  const stars = new Set(["2", "4"]);
+  expect(quickItems(items, "week", stars, now).map(x => x.key)).toEqual(["4", "5", "0"]);
+  expect(quickItems(items, "starred", stars, now).map(x => x.key)).toEqual(["2", "4"]);
+  expect(items[0].key).toBe("0");
+});
+
+test("quick filters return to the stored order without changing the playlist", async () => {
+  await mountLibrary({ movies: [
+    { ...movie(100, "Earlier"), added: "1000000000" },
+    { ...movie(101, "Latest"), added: String(Date.now() - 10000) },
+  ] });
+  await chooseMode("Movies");
+  press(KEY.RIGHT);
+  press(KEY.GREEN);
+  await settle(10);
+  const pick = (name: string) => {
+    fireEvent.click(screen.getByRole("button", { name: /Sort:/ }));
+    fireEvent.click(screen.getByRole("menuitemcheckbox", { name }));
+  };
+  pick("Last 7 days");
+  expect(document.querySelectorAll(".poster-card")).toHaveLength(1);
+  expect(document.querySelector(".poster-card")?.textContent).toContain("Latest");
+  expect(document.querySelector(".poster-recent")).toBeTruthy();
+  pick("Favourites");
+  expect(document.querySelectorAll(".poster-card")).toHaveLength(1);
+  expect(document.querySelector(".poster-card")?.textContent).toContain("Earlier");
+  pick("Favourites");
+  expect(document.querySelectorAll(".poster-card")).toHaveLength(2);
+});

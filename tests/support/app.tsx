@@ -163,6 +163,7 @@ export async function finishPageEntry() {
 }
 
 export interface MountOptions {
+  homeTiles?: boolean;
   savedPlaylists?: Playlist[];
   activePlaylistId?: string;
   startupPlaylist?: StartupPlaylist;
@@ -222,6 +223,7 @@ export async function mountApp(
   playlist: string,
   {
     resume,
+    homeTiles = false,
     awaitPlaylist = true,
     emptyPlaylists = false,
     savedPlaylists,
@@ -437,10 +439,10 @@ export async function mountApp(
   const view = render(
     strict ? (
       <StrictMode>
-        <App />
+        <App homeTiles={homeTiles} />
       </StrictMode>
     ) : (
-      <App />
+      <App homeTiles={homeTiles} />
     ),
   );
   if (!awaitPlaylist) return view;

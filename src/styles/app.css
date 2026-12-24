@@ -10969,3 +10969,47 @@ html[dir="rtl"] .episode-row[aria-selected="true"]::before {
     transform: translateY(-50%);
   }
 }
+
+/* OpenIPTV Tri: catalogue accents remain independent of the active theme. */
+.vod-screen .vod-rail-panel {
+  background: linear-gradient(165deg, rgba(17, 176, 181, .14), transparent 76%);
+}
+.vod-screen .vod-category.selected:not(.cursor) {
+  background-color: rgba(27, 186, 183, .15);
+  box-shadow: inset 4px 0 #39d7ce;
+}
+.vod-screen .poster-recent {
+  position: absolute;
+  top: var(--s1);
+  left: var(--s1);
+  padding: 5px 9px;
+  max-width: calc(100% - 58px);
+  overflow: hidden;
+  border-radius: 7px;
+  background: #56e4d7;
+  color: #06262b;
+  font-size: 16px;
+  font-weight: 750;
+  line-height: 20px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.vod-screen .poster-favourite {
+  background: #ffc95c;
+  color: #392104;
+}
+.vod-screen .poster-progress {
+  background: linear-gradient(90deg, #32bdb9, #7bf2ca);
+}
+html[data-input-mode="remote"] .vod-screen .poster-card.cursor .poster-art,
+html[data-input-mode="pointer"] .vod-screen .poster-card:hover .poster-art {
+  border-color: #56e4d7;
+  box-shadow: 0 5px 20px rgba(26, 202, 194, .26);
+}
+.vod-catalogue-popup.compact button {
+  min-height: 44px;
+}
+.vod-catalogue-popup .quick-label {
+  border-inline-start: 4px solid #32bdb9;
+  padding-inline-start: 10px;
+}
